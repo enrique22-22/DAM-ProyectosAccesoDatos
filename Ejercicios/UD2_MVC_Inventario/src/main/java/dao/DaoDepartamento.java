@@ -5,6 +5,10 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
+
+import com.mysql.cj.protocol.Resultset;
 
 import excepciones.BusinessException;
 import jdbc.ConexionJdbc;
@@ -80,7 +84,7 @@ public class DaoDepartamento extends DaoGenerico<Departamento, Integer> {
 	
 	
 	@Override
-	public void borrar(Departamento d) throws BusinessException {
+	public void borrar(Integer id) throws BusinessException {
 		
 		PreparedStatement pstm = null;
 		String sql;
@@ -88,14 +92,12 @@ public class DaoDepartamento extends DaoGenerico<Departamento, Integer> {
 		
 		try {
 			
-			sql = "DELETE departamento SET nombre = ? WHERE iddepartamento = ?";
+			sql = "DELETE FROM departamento WHERE iddepartamento = ?";
 			
 			pstm = con.prepareStatement(sql);
 			
-			pstm.setString(1, d.getNombre());
-			
-			pstm.setInt(2, d.getIddepartamento());
-			
+			pstm.setInt(1, id);
+	
 			pstm.executeUpdate();
 			
 			
@@ -104,6 +106,106 @@ public class DaoDepartamento extends DaoGenerico<Departamento, Integer> {
 			throw new BusinessException("ERROR AL BORRAR");
 		} finally {
 			ConexionJdbc.cerrar(pstm);
+		}
+		
+	}
+	
+	
+	@Override
+	public void borrar(Departamento d) throws BusinessException {
+		borrar(d.getIddepartamento());
+	}
+	
+	
+	@Override
+	public Departamento buscarPorId(Integer id) throws BusinessException {
+		
+		PreparedStatement pstm = null;
+		String sql;
+		ResultSet rs;
+		Departamento result = null;
+		Connection con = ConexionJdbc.getConnection();
+		
+		try {
+			
+			sql = "SELECT * FROM departamento WHERE iddepartamento = ?";
+			
+			pstm = con.prepareStatement(sql);
+			
+			pstm.setInt(1, id);
+	
+			rs = pstm.executeQuery();
+			
+			//Construir el Pojo de salida a partir del ResultSet
+			if(rs.first()) {
+				result = new Departamento();
+				
+				//Aquí se coge con el rs los nombres de las columnas de la bd
+				result.setIddepartamento(rs.getInt("iddepartamento"));
+				result.setNombre(rs.getString("nombre"));
+			}
+			
+		} catch (SQLException e) {
+			e.printStackTrace();
+			throw new BusinessException("ERROR AL CONSULTAR");
+		} finally {
+			ConexionJdbc.cerrar(pstm);
+		}
+		
+		return result;
+		
+	}
+	
+	
+	@Override
+	public List<Departamento> buscarTodos() throws BusinessException {
+		
+		PreparedStatement pstm = null;
+		String sql;
+		ResultSet rs;
+		List<Departamento> result = new ArrayList<Departamento>();
+		Connection con = ConexionJdbc.getConnection();
+		
+		try {
+			
+			sql = "SELECT * FROM departamento";
+			
+			pstm = con.prepareStatement(sql);
+			
+			rs = pstm.executeQuery();
+			
+			//Construir el Pojo de salida a partir del ResultSet
+			while(rs.first()) {
+				Departamento d = new Departamento();
+				
+				//Aquí se coge con el rs los nombres de las columnas de la bd
+				d.setIddepartamento(rs.getInt("iddepartamento"));
+				d.setNombre(rs.getString("nombre"));
+				
+				//Aquí se añade todo al ArrayList
+				result.add(d);
+			}
+			
+			
+		} catch (SQLException e) {
+			e.printStackTrace();
+			throw new BusinessException("ERROR AL CONSULTAR");
+		} finally {
+			ConexionJdbc.cerrar(pstm);
+		}
+		
+		return result;
+		
+	}
+	
+	
+	@Override
+	public void grabarOActualizar(Departamento d) throws BusinessException {
+		
+		if (buscarPorId(d.getIddepartamento()) == null) {
+			grabar(d);
+		} else {
+			actualizar(d);
 		}
 		
 	}
