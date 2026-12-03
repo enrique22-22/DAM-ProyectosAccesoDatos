@@ -43,12 +43,6 @@
     <artifactId>hibernate-core</artifactId>
     <version>5.4.10.Final</version>
 </dependency>
-
-     <dependency>
-     	<groupId>AD</groupId>
-     	<artifactId>Examen_Enrique_AD_JDBC</artifactId>
-     	<version>0.0.1-SNAPSHOT</version>
-     </dependency>
   </dependencies>
   
  
