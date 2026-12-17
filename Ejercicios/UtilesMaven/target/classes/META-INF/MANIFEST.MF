@@ -1,5 +1,5 @@
 Manifest-Version: 1.0
-Built-By: enrsoralf
-Build-Jdk: 21.0.12.1
+Built-By: 34677
+Build-Jdk: 25.0.5
 Created-By: Maven Integration for Eclipse
 
