@@ -5,6 +5,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -106,7 +107,7 @@ public class DaoOperacion extends DaoGenerico<Operacion, Integer> {
 			ConexionJdbc.cerrar(pstm);
 		}
 	}
-
+	
 	@Override
 	public List<Operacion> buscarTodos() throws BusinessException {
 		List<Operacion> result = new ArrayList<>();
@@ -143,4 +144,109 @@ public class DaoOperacion extends DaoGenerico<Operacion, Integer> {
 		o.setFechaFinReal(finReal == null ? null : finReal.toLocalDateTime());
 		return o;
 	}
+	
+	
+	//Ejercicio 5 - apartado b).
+	public Integer devolucion_libro(String login, String isbn, LocalDateTime fechaDevolucion) throws BusinessException {
+		Connection con = ConexionJdbc.getConnection();
+		PreparedStatement pstm = null;
+		ResultSet rs = null;
+		Integer idOperacion = null;
+		
+		if (fechaDevolucion == null) {
+			System.out.println("La fecha de devolución no puede ser nula.");
+			return null;
+		}
+		
+		try {
+			String sql = "SELECT idOperacion, fechaInicio, fechaFin "
+					+ "FROM operacion "
+					+ "WHERE login = ? AND isbn = ? "
+					+ "AND tipoOperacion = 'PRESTAMO' AND estadoOperacion = 'ACTIVA'";
+			
+			pstm = con.prepareStatement(sql, ResultSet.TYPE_SCROLL_SENSITIVE, ResultSet.CONCUR_UPDATABLE);
+			pstm.setString(1, login);
+			pstm.setString(2, isbn);
+
+			rs = pstm.executeQuery();
+			
+			// Si hay préstamo ACTIVO (mejor rs.next() que rs.first())
+			if (rs.first()) {
+				// Leer como Timestamp para evitar el AbstractMethodError de DBCP antiguo
+				Timestamp tsInicio = rs.getTimestamp("fechaInicio");
+				Timestamp tsFin = rs.getTimestamp("fechaFin");
+
+				// Evita NullPointerException si alguna fecha viene a NULL en la BD
+				if (tsInicio == null || tsFin == null) {
+					System.out.println("No se puede devolver el préstamo: faltan fechas en la base de datos.");
+					return null;
+				}
+
+				// Pasar a LocalDateTime para comparar con .isAfter()
+				LocalDateTime fechaInicio = tsInicio.toLocalDateTime();
+				LocalDateTime fechaFin = tsFin.toLocalDateTime();
+
+				if (!fechaDevolucion.isAfter(fechaInicio)) { // Anterior o igual a inicio -> no deja
+					System.out.println("No se puede realizar la devolución: la fecha debe ser posterior a la fecha de inicio (" + fechaInicio + ").");
+				} else if (fechaDevolucion.isAfter(fechaFin)) { // Posterior a fin -> multa
+					System.out.println("No se puede realizar la devolución: se ha superado la fecha fin (" + fechaFin + "). Se inicializa el proceso de multa.");
+				} else { // Fecha válida: guardamos el ID para el UPDATE
+					idOperacion = rs.getInt("idOperacion");
+				}
+
+			} else { // No encontró ningún préstamo ACTIVO para ese login e isbn
+				System.out.println("No se puede devolver el préstamo: no existe un préstamo ACTIVO para ese usuario e ISBN.");
+			}
+			
+		} catch (SQLException e) {
+			e.printStackTrace();
+			throw new BusinessException("Error al registrar la devolución");
+		} finally {
+			ConexionJdbc.cerrar(rs);
+			ConexionJdbc.cerrar(pstm);
+		}
+		
+		return idOperacion;
+		
+	}
+	
+	// Ejercicio 5 - apartado c)
+	public boolean registrarDevolucion(String login, String isbn, LocalDateTime fechaDevolucion) throws BusinessException {
+		// 1. Validar antes de tocar la BD (si falla, devolucion_libro ya imprime el motivo)
+		Integer idOperacion = devolucion_libro(login, isbn, fechaDevolucion);
+		if (idOperacion == null) {
+			return false;
+		}
+
+		Connection con = ConexionJdbc.getConnection();
+		PreparedStatement pstm = null;
+		boolean devuelto = false;
+
+		try {
+			// Comprueba en tu .sql el nombre exacto de fechaFinReal y si el ENUM es 'HISTORICO'
+			String sql = "UPDATE operacion "
+					+ "SET estadoOperacion = 'HISTORICO', fechaFinReal = ? "
+					+ "WHERE idOperacion = ?";
+
+			pstm = con.prepareStatement(sql);
+			pstm.setTimestamp(1, Timestamp.valueOf(fechaDevolucion)); // evita fallos de LocalDateTime en DBCP/Connector antiguo
+			pstm.setInt(2, idOperacion);
+
+			// executeUpdate() para UPDATE (no executeQuery()). Devuelve las filas modificadas.
+			int filas = pstm.executeUpdate();
+			if (filas > 0) {
+				devuelto = true;
+			}
+
+		} catch (SQLException e) {
+			e.printStackTrace();
+			throw new BusinessException("Error al actualizar la devolución");
+		} finally {
+			ConexionJdbc.cerrar(pstm); // aquí no hay ResultSet que cerrar
+		}
+
+		return devuelto;
+	}
+	
+	
 }

@@ -160,41 +160,62 @@ public class DaoLibro extends DaoGenerico<Libro, String> {
 			ResultSet rs = null;
 	
 			try {
-				
+				// 1. PLANTILLA SQL BASE
+				// JOIN une 'operacion' con 'libro' por el isbn para poder sacar titulo y autor junto a la fecha.
+				// WHERE 1=1 siempre es verdadero: sirve como ancla para poder añadir "AND ..." sin comprobar
+				// si es el primer filtro y, si no se añade ninguno (usuario pulsa Enter en todo), devuelve todas las filas.
 				String sql = "SELECT l.titulo, l.autor, o.fechaInicio "
 						+ "FROM operacion o "
 						+ "JOIN libro l ON o.isbn = l.isbn "
 						+ "WHERE 1=1";
-	
+
+				// 2. PRIMER BLOQUE DE IF: dibujar los huecos (?) en el texto SQL
+				// Comprobamos dos cosas: != null (evita NullPointerException) y !isEmpty() (detecta el Enter / "").
+				// OJO al espacio delante de " AND": si no lo pones, se pegaría a "1=1AND" y daría error de sintaxis SQL.
 				if (login != null && !login.isEmpty()) {
 					sql += " AND o.login = ?";
 				}
-	
-				
+
 				if (tipoOperacion != null && !tipoOperacion.isEmpty()) {
 					sql += " AND o.tipoOperacion = ?";
 				}
-	
+
+				// ORDER BY va SIEMPRE después de todos los AND del WHERE (orden obligatorio en SQL).
+				// Igual que antes, deja un espacio delante de " ORDER BY".
 				sql += " ORDER BY o.fechaInicio";
-				
+
+				// 3. PREPARAR LA CONSULTA
+				// Aquí el texto SQL ya está terminado con 0, 1 o 2 huecos '?'.
 				pstm = con.prepareStatement(sql);
-	
+
+				// 4. SEGUNDO BLOQUE DE IF: rellenar esos huecos (?) con los valores reales
+				// En JDBC los '?' empiezan en 1. Usamos i++ (índice dinámico) porque si login viene vacío,
+				// tipoOperacion pasa a ocupar la posición 1 en lugar de la 2.
+				// Deben repetirse las MISMAS condiciones y en el MISMO orden que en el paso 2.
 				int i = 1;
 				if (login != null && !login.isEmpty()) {
 					pstm.setString(i++, login);
 				}
-				
+
 				if (tipoOperacion != null && !tipoOperacion.isEmpty()) {
+					// toUpperCase() asegura que coincida con el ENUM en mayúsculas aunque el usuario escriba en minúsculas.
 					pstm.setString(i++, tipoOperacion.toUpperCase());
 				}
-	
+
+				// 5. EJECUTAR Y RECORRER RESULTADOS
+				// executeQuery() se usa siempre para SELECT (executeUpdate() es para INSERT/UPDATE/DELETE).
 				rs = pstm.executeQuery();
+
+				// Usamos while (no if) porque pueden venir varias filas. rs.next() avanza fila a fila hasta que no quedan.
+				// Al leer del ResultSet se usa el nombre de la columna sin alias ("titulo", no "l.titulo").
+				// Usamos getTimestamp() en vez de getObject(..., LocalDateTime.class) para evitar el AbstractMethodError de DBCP antiguo.
 				while (rs.next()) {
 					result.add(rs.getString("titulo") + " | "
 							+ rs.getString("autor") + " | "
 							+ rs.getTimestamp("fechaInicio"));
 				}
-	
+
+				// Aunque el return esté dentro del try, el bloque finally se ejecutará igualmente antes de salir (cierra rs y pstm).
 				return result;
 			
 		} catch (SQLException e) {
