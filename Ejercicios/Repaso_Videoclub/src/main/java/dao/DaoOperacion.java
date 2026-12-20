@@ -6,6 +6,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Timestamp;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -241,4 +242,118 @@ public class DaoOperacion extends DaoGenerico<Operacion, Integer> {
 	}
 
 	// Aquí añadirás mañana los métodos de la práctica (filtro y devolución)
+	
+	// Ejercicio 5 - apartado b)
+	public Integer comprobar_devolucion(String login, String codigo, LocalDateTime fechaDevolucion)
+			throws BusinessException {
+
+		if (login == null || login.trim().isEmpty()) {
+			System.out.println("No se puede devolver: el login del socio es obligatorio.");
+			return null;
+		}
+		if (codigo == null || codigo.trim().isEmpty()) {
+			System.out.println("No se puede devolver: el código de la película es obligatorio.");
+			return null;
+		}
+		if (fechaDevolucion == null) {
+			System.out.println("No se puede devolver: la fecha de devolución es obligatoria.");
+			return null;
+		}
+
+		Connection con = ConexionJdbc.getConnection();
+		PreparedStatement pstm = null;
+		ResultSet rs = null;
+		Integer idOperacion = null;
+
+		try {
+			String sql = "SELECT idOperacion, fechaInicio, fechaFin "
+					+ "FROM operacion "
+					+ "WHERE login = ? AND codigo = ? "
+					+ "AND tipoOperacion = 'ALQUILER' AND estadoOperacion = 'ACTIVO'";
+
+			pstm = con.prepareStatement(sql);
+			pstm.setString(1, login.trim());
+			pstm.setString(2, codigo.trim());
+			rs = pstm.executeQuery();
+
+			if (!rs.next()) {
+				System.out.println("No se puede devolver: no existe un alquiler ACTIVO para ese socio y esa película.");
+				return null;
+			}
+
+			int idEncontrado = rs.getInt("idOperacion");
+			Timestamp tsInicio = rs.getTimestamp("fechaInicio");
+			Timestamp tsFin = rs.getTimestamp("fechaFin");
+
+			if (tsInicio == null || tsFin == null) {
+				System.out.println("No se puede devolver: el alquiler no tiene registradas las fechas de inicio o fin.");
+				return null;
+			}
+
+			LocalDateTime fechaInicio = tsInicio.toLocalDateTime();
+			LocalDateTime fechaFin = tsFin.toLocalDateTime();
+
+			if (!fechaDevolucion.isAfter(fechaInicio)) {
+				System.out.println("No se puede devolver: la fecha de devolución debe ser posterior a la fecha de inicio ("
+						+ fechaInicio + ").");
+				return null;
+			}
+
+			if (fechaDevolucion.isAfter(fechaFin)) {
+				System.out.println("No se puede devolver: la fecha de devolución es posterior a la fecha de fin ("
+						+ fechaFin + "). Se inicializa el proceso de multa.");
+				return null;
+			}
+
+			idOperacion = idEncontrado;
+
+		} catch (SQLException e) {
+			e.printStackTrace();
+			throw new BusinessException("Error al comprobar la devolución");
+		} finally {
+			ConexionJdbc.cerrar(rs);
+			ConexionJdbc.cerrar(pstm);
+		}
+
+		return idOperacion;
+	}
+
+	// Ejercicio 5 - apartado c)
+	public boolean devolucion(String login, String codigo, LocalDateTime fechaDevolucion)
+			throws BusinessException {
+
+		Integer idOperacion = comprobar_devolucion(login, codigo, fechaDevolucion);
+		if (idOperacion == null) {
+			return false;
+		}
+
+		Connection con = ConexionJdbc.getConnection();
+		PreparedStatement pstm = null;
+		boolean actualizado = false;
+
+		try {
+			String sql = "UPDATE operacion "
+					+ "SET estadoOperacion = 'HISTORICO', fechaFinReal = ? "
+					+ "WHERE idOperacion = ?";
+
+			pstm = con.prepareStatement(sql);
+			pstm.setTimestamp(1, Timestamp.valueOf(fechaDevolucion));
+			pstm.setInt(2, idOperacion);
+
+			int filas = pstm.executeUpdate();
+			if (filas > 0) {
+				actualizado = true;
+			}
+
+		} catch (SQLException e) {
+			e.printStackTrace();
+			throw new BusinessException("Error al registrar la devolución");
+		} finally {
+			ConexionJdbc.cerrar(pstm);
+		}
+
+		return actualizado;
+	}
+	
+	
 }
