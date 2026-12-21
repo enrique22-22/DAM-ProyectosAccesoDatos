@@ -3,6 +3,7 @@ package pojos;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
+//import java.math.BigDecimal;
 
 //--- FECHAS EN EL POJO (NUNCA java.sql.Date) ---
 //import java.time.LocalDate;       // DATE sin hora
@@ -27,6 +28,7 @@ public class Libro {
 	private String titulo;
 	private String autor;
 	private Integer numPaginas;
+	//private BigDecimal precio;
 	private LocalDateTime fechaAlta;
 	// private LocalDate fechaAlta; // Si es DATE (sin hora)
 	// private Date fechaAlta; // Si es DATE antiguo (java.util.Date)

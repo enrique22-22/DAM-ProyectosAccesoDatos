@@ -44,6 +44,8 @@ public class DaoLibro extends DaoGenerico<Libro, String> {
 			pstm.setString(3, l.getAutor());
 			// [SI DICE "campo numérico opcional" o en el .SQL admite NULL]: usar setObject (nunca setInt directo)
 			pstm.setObject(4, l.getNumPaginas());
+			//pstm.setBigDecimal(6, l.getPrecio());
+			
 			// [SI EN EL .SQL LA COLUMNA ES DATETIME]:
 			pstm.setTimestamp(5, l.getFechaAlta() == null ? null : Timestamp.valueOf(l.getFechaAlta()));
 			// pstm.setDate(5, l.getFechaAlta() == null ? null : Date.valueOf(l.getFechaAlta())); // [SI ES DATE con LocalDate]
@@ -79,6 +81,8 @@ public class DaoLibro extends DaoGenerico<Libro, String> {
 			pstm.setString(1, l.getTitulo());
 			pstm.setString(2, l.getAutor());
 			pstm.setObject(3, l.getNumPaginas());
+			// pstm.setBigDecimal(6, l.getPrecio());
+			
 			pstm.setTimestamp(4, l.getFechaAlta() == null ? null : Timestamp.valueOf(l.getFechaAlta()));
 			// pstm.setTimestamp(4, l.getFechaAlta() == null ? null : Timestamp.valueOf(l.getFechaAlta())); // Actual (LocalDateTime)
 			// pstm.setDate(4, l.getFechaAlta() == null ? null : Date.valueOf(l.getFechaAlta())); // Si fechaAlta es LocalDate (DATE)
@@ -155,6 +159,8 @@ public class DaoLibro extends DaoGenerico<Libro, String> {
 				l.setAutor(rs.getString(3));
 				// [SI LA COLUMNA NUMÉRICA ADMITE NULL]: (Integer) rs.getObject(...) evita convertir NULL en 0
 				l.setNumPaginas((Integer) rs.getObject("numPaginas"));
+				//l.setPrecio(rs.getBigDecimal("precio"));
+				
 				l.setFechaAlta(rs.getTimestamp("fechaAlta") == null ? null : rs.getTimestamp("fechaAlta").toLocalDateTime());
 				// l.setFechaAlta(rs.getDate("fechaAlta") == null ? null : rs.getDate("fechaAlta").toLocalDate()); // [SI ES DATE con LocalDate]
 				// l.setFechaAlta(rs.getDate("fechaAlta")); // [SI ES DATE antiguo java.util.Date]
@@ -191,11 +197,15 @@ public class DaoLibro extends DaoGenerico<Libro, String> {
 			pstm = con.prepareStatement("SELECT * FROM libro ORDER BY isbn");
 			rs = pstm.executeQuery();
 			while (rs.next()) {
+				//double p = rs.getDouble("precio");
+				//Double precio = rs.wasNull() ? null : p;
 				result.add(new Libro(
 						rs.getString("isbn"), 
 						rs.getString("titulo"), 
 						rs.getString("autor"),
 						(Integer) rs.getObject("numPaginas"),
+						//rs.getBigDecimal("precio")
+						
 						rs.getTimestamp("fechaAlta") == null ? null : rs.getTimestamp("fechaAlta").toLocalDateTime()));
 						// rs.getDate("fechaAlta") == null ? null : rs.getDate("fechaAlta").toLocalDate() // [SI ES DATE con LocalDate]
 						// rs.getDate("fechaAlta") // [SI ES DATE antiguo java.util.Date]
@@ -209,6 +219,27 @@ public class DaoLibro extends DaoGenerico<Libro, String> {
 			ConexionJdbc.cerrar(pstm);
 		}
 	}
+	
+	
+	/* =====================================================================
+	   SI EL ENUNCIADO DICE: "Si el [registro] ya existe, actualizarlo;
+	   si no existe, insertarlo" (guardar o actualizar / upsert)
+	   - E (Entradas): un POJO con su PK rellena.
+	   - R (Reglas): comprobar si existe en BD con buscarPorId(pk).
+	       * == null -> NO existe -> grabar(l)
+	       * != null -> SÍ existe -> actualizar(l)
+	   - S (Salida): void.
+	   ===================================================================== */
+	@Override
+	public void grabarOActualizar(Libro l) throws BusinessException {
+		// [OJO]: la versión de DaoArticulo tenía "!=" (al revés). SIEMPRE "==".
+		if (buscarPorId(l.getIsbn()) == null) {
+			grabar(l);
+		} else {
+			actualizar(l);
+		}
+	}
+	
 	
 	
 	/* =====================================================================
@@ -262,6 +293,10 @@ public class DaoLibro extends DaoGenerico<Libro, String> {
 					sql += " AND o.tipoOperacion = ?";
 				}
 				
+				// DAO filtro dinámico (WHERE 1=1):
+				// if (precioMax != null) sql += " AND precio <= ?";
+				// if (precioMax != null) pstm.setBigDecimal(i++, precioMax);
+				
 				// [SI PIDE FILTRAR POR UN DÍA / FECHA]:
 				// sql += " AND o.fechaInicio = ?"; // (o " AND DATE(o.fechaInicio) = ?" si la columna en MySQL es DATETIME)
 				// [SI DICE "entre dos fechas"]: sql += " AND DATE(o.fechaInicio) BETWEEN ? AND ?";
@@ -307,6 +342,7 @@ public class DaoLibro extends DaoGenerico<Libro, String> {
 					result.add(rs.getString("titulo") + " | "
 							+ rs.getString("autor") + " | "
 							+ rs.getTimestamp("fechaInicio"));
+					     // rs.getBigDecimal("precio");
 					     // + rs.getDate("fechaInicio")); // Si fechaInicio es DATE (sirve igual para LocalDate y java.util.Date al imprimir texto)
 				}
 

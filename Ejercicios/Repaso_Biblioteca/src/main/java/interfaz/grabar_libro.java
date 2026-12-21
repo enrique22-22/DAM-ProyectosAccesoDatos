@@ -45,6 +45,10 @@ public class grabar_libro {
 		String fecha = null;
 		LocalDateTime fechaAlta = null;
 		
+		// String precioTxt = null;
+		// Double precio = null;     // Opción 1: si en el POJO usas Double (DOUBLE / FLOAT / DECIMAL)
+		// BigDecimal precio = null; // Opción 2: si en el POJO usas BigDecimal
+		
 		// LocalDate fechaAlta = null; // [SI EN EL .SQL ES DATE con LocalDate]
 		// Date fechaAlta = null; // [SI EN EL POJO ES java.util.Date]
 		// TODO Auto-generated method stub	
@@ -120,7 +124,59 @@ public class grabar_libro {
 		//     fechaAlta = new Date();
 		// }
 		
+		// -----------------------------------------------------------------------------------------------------------
 		
+		// --- Opción 1: Double (si admite NULL: Enter = null) ---
+		// System.out.print("Introduce el precio (Enter = null): ");
+		// precioTxt = sc.nextLine().trim().replace(",", "."); // Acepta tanto 12.50 como 12,50
+		// if (!precioTxt.isEmpty()) {
+		// try {
+		// precio = Double.valueOf(precioTxt);
+	         // [SI DICE "mayor que 0" / "no negativo"]:
+	         // if (precio <= 0) {
+	         //     System.out.println("Error: El precio debe ser mayor que 0.");
+	         //     sc.close();
+	         //     return;
+	         // }
+	     // } catch (NumberFormatException e) {
+		        // System.out.println("Error: El precio debe ser un número válido.");
+		         //sc.close();
+		         //return;
+		     //}
+		// }
+		// [SI EN EL .SQL ES NOT NULL / OBLIGATORIO]: añade este else al if anterior:
+		// else {
+	    //     System.out.println("Error: El precio es obligatorio.");
+		//     sc.close();
+		//     return;
+		// }
+		
+		
+		
+		// --- Opción 2: BigDecimal (si admite NULL: Enter = null) ---
+		// System.out.print("Introduce el precio (Enter = null): ");
+		// precioTxt = sc.nextLine().trim().replace(",", ".");
+		// if (!precioTxt.isEmpty()) {
+		// try {
+	       //  precio = new BigDecimal(precioTxt);
+	         // [SI DICE "mayor que 0" / "no negativo"]:
+	         // if (precio.compareTo(BigDecimal.ZERO) <= 0) {
+	         //     System.out.println("Error: El precio debe ser mayor que 0.");
+	         //     sc.close();
+	         //     return;
+		// }
+	//  } catch (NumberFormatException e) {
+	       //  System.out.println("Error: El precio debe ser un número válido.");
+	       //  sc.close();
+	       //  return;
+   //   }
+		// }
+		// [SI EN EL .SQL ES NOT NULL / OBLIGATORIO]: añade este else al if anterior:
+		// else {
+		     // System.out.println("Error: El precio es obligatorio.");
+		     // sc.close();
+		     // return;
+		// }
 		
 		try {
 			// [OJO]: respetar mayúsculas y extensión exacta del fichero dentro de Configuracion/
